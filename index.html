@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>モダンハウスからの脱出</title>
+<style>
+  body {
+    font-family: "Meiryo", sans-serif;
+    background-color: #1e272e;
+    color: #2f3542;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  #game-container {
+    width: 780px;
+    background-color: #f1f2f6;
+    color: #2f3542;
+    border: 5px solid #57606f;
+    border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  header {
+    background-color: #2f3542;
+    color: #ffffff;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    border-bottom: 2px solid #747d8c;
+  }
+  #top-nav-bar {
+    background-color: #3d4654;
+    padding: 8px 16px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid #747d8c;
+  }
+  .nav-btn {
+    background-color: #2f3542;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .nav-btn:hover {
+    background-color: #1e90ff;
+  }
+  #room-view {
+    height: 360px;
+    position: relative;
+    box-sizing: border-box;
+    border-bottom: 3px solid #ced6e0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  .floor-entrance { background-image: url("entrance.png"); }
+  .floor-toilet { background-image: url("トイレ.png"), url("toilet.png"); }
+  .floor-1 { background-image: url("living.png"); }
+  .floor-hallway-window { background-image: url("廊下の窓.png"); }
+  .floor-hallway { background-image: url("door.png"); }
+  .floor-washroom { background-image: url("washroom.png"); }
+  .floor-bath { background-image: url("bath .png"), url("bath.png"); }
+  .floor-2f-hallway { background-image: url("二階の廊下.png"), url("hallway2f.png"); }
+  .floor-2f-bedroom { background-image: url("寝室.png"), url("bedroom.png"); }
+  .floor-2f-veranda { background-image: url("ベランダ.png"), url("veranda.png"); }
+  .floor-2f-private { background-image: url("個室.png"), url("privateroom.png"); }
+  .floor-b1 { background-image: url("地下室.png"), url("basement.png"); }
+
+  .scene {
+    display: none;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+  .scene.active {
+    display: block;
+  }
+  .hotspot {
+    position: absolute;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: background-color 0.2s;
+  }
+  .hotspot:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+    outline: 2px dashed rgba(30, 144, 255, 0.9);
+  }
+  .hotspot-label {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(47, 53, 66, 0.88);
+    color: #fff;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .hotspot:hover .hotspot-label {
+    opacity: 1;
+  }
+
+  .hidden-item-drop {
+    display: none;
+    position: absolute;
+    background: rgba(255, 250, 205, 0.95);
+    border: 2px solid #ffa502;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #2f3542;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    z-index: 10;
+  }
+  .hidden-item-drop:hover {
+    background: #fff200;
+  }
+  #message-box {
+    background-color: #ffffff;
+    color: #2f3542;
+    padding: 12px 18px;
+    min-height: 44px;
+    font-size: 14px;
+    line-height: 1.5;
+    border-bottom: 2px solid #dfe4ea;
+  }
+  #inventory-area {
+    background-color: #dfe4ea;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .item-slot {
+    padding: 6px 12px;
+    background-color: #ffffff;
+    color: #2f3542;
+    border: 2px solid #747d8c;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .item-slot img {
+    height: 20px;
+    width: auto;
+    mix-blend-mode: multiply;
+  }
+  .item-slot.selected {
+    background-color: #e3f2fd;
+    border-color: #1e90ff;
+    box-shadow: 0 0 10px rgba(30, 144, 255, 0.4);
+  }
+  #keypad-modal, #clear-screen, #item-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+  .modal-box {
+    background: #ffffff;
+    color: #2f3542;
+    padding: 25px;
+    border-radius: 12px;
+    text-align: center;
+    width: 300px;
+    border: 4px solid #2f3542;
+  }
+  .item-preview-img {
+    max-width: 220px;
+    max-height: 170px;
+    width: auto;
+    height: auto;
+    margin: 12px auto;
+    display: block;
+    mix-blend-mode: multiply;
+  }
+  .pin-display {
+    font-size: 28px;
+    letter-spacing: 8px;
+    background: #2f3542;
+    color: #7bed9f;
+    padding: 10px;
+    margin: 15px 0;
+    border-radius: 6px;
+    font-family: monospace;
+  }
+  .num-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .num-grid button {
+    padding: 12px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    background: #f1f2f6;
+    color: #2f3542;
+    border: 1px solid #a4b0be;
+    border-radius: 6px;
+  }
+  .num-grid button:hover { background: #dfe4ea; }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <header>
+    <span>🏠 モダンハウスからの脱出</span>
+    <span id="floor-title">【1F：玄関】</span>
+  </header>
+
+  <div id="top-nav-bar">
+    <button type="button" class="nav-btn" onclick="goFloor(6)">◀ 左のトイレへ</button>
+    <button type="button" class="nav-btn" onclick="checkDoor()">🔐 玄関ドア（脱出）</button>
+    <button type="button" class="nav-btn" onclick="goFloor(1)">奥のリビング・キッチンへ ▶</button>
+  </div>
+
+  <div id="room-view" class="floor-entrance">
+    <div id="scene-entrance" class="scene active">
+      <div class="hotspot" style="left: 40px; bottom: 25px; width: 175px; height: 180px;" onclick="checkShoeBox()">
+        <span class="hotspot-label">靴箱を調べる</span>
+      </div>
+      <div class="hotspot" style="left: 220px; top: 85px; width: 70px; height: 165px;" onclick="goFloor(6)">
+        <span class="hotspot-label">◀ 左のトイレへ入る</span>
+      </div>
+      <div class="hotspot" style="left: 305px; top: 55px; width: 145px; height: 195px;" onclick="goFloor(1)">
+        <span class="hotspot-label">奥のリビング・キッチンへ</span>
+      </div>
+      <div class="hotspot" style="right: 60px; top: 40px; width: 95px; height: 270px;" onclick="checkDoor()">
+        <span class="hotspot-label">玄関ドア（4桁ロック）</span>
+      </div>
+    </div>
+
+    <div id="scene-toilet" class="scene">
+      <div class="hotspot" style="left: 335px; top: 55px; width: 120px; height: 140px;" onclick="checkToiletMirror()">
+        <span class="hotspot-label">間接照明の鏡を調べる</span>
+      </div>
+      <div class="hotspot" style="left: 255px; top: 195px; width: 45px; height: 45px;" onclick="checkToiletRemote()">
+        <span class="hotspot-label">壁のリモコンを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 345px; bottom: 30px; width: 95px; height: 105px;" onclick="checkToiletBowl()">
+        <span class="hotspot-label">トイレを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 445px; top: 205px; width: 95px; height: 105px;" onclick="checkToiletPaper()">
+        <span class="hotspot-label">ペーパーとゴミ箱を調べる</span>
+      </div>
+    </div>
+
+    <div id="scene-1f" class="scene">
+      <div class="hotspot" style="left: 45px; bottom: 20px; width: 200px; height: 105px;" onclick="checkSofaTable()">
+        <span class="hotspot-label">ローテーブルを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 355px; top: 82px; width: 65px; height: 145px;" onclick="goFloor(3)">
+        <span class="hotspot-label">奥の廊下へ進む</span>
+      </div>
+      <div class="hotspot" style="left: 435px; bottom: 70px; width: 130px; height: 105px;" onclick="checkKitchen()">
+        <span class="hotspot-label" id="kitchen-status">キッチンの戸棚を調べる</span>
+      </div>
+    </div>
+
+    <div id="scene-hallway-window" class="scene">
+      <div class="hotspot" style="left: 20px; top: 30px; width: 195px; height: 300px;" onclick="goFloor(31)">
+        <span class="hotspot-label">◀ 左側：地下室の扉へ</span>
+      </div>
+      <div class="hotspot" style="left: 265px; top: 45px; width: 245px; height: 240px;" onclick="checkHallwayWindow()">
+        <span class="hotspot-label">廊下の窓の外を見る</span>
+      </div>
+      <div class="hotspot" style="left: 525px; top: 30px; width: 95px; height: 300px;" onclick="goFloor(2)">
+        <span class="hotspot-label">右奥：2階へ上がる ▲</span>
+      </div>
+      <div class="hotspot" style="right: 15px; top: 30px; width: 130px; height: 300px;" onclick="goFloor(4)">
+        <span class="hotspot-label">右手前：洗面所・洗濯室へ ▶</span>
+      </div>
+    </div>
+
+    <div id="scene-hallway" class="scene">
+      <div id="b1-door-hotspot" class="hotspot" style="left: 295px; top: 35px; width: 190px; height: 300px;" onclick="checkBasementDoor()">
+        <span class="hotspot-label" id="b1-door-status">🔒 地下室への白い扉（カギがかかっている）</span>
+      </div>
+    </div>
+
+    <div id="scene-washroom" class="scene">
+      <div class="hotspot" style="left: 115px; top: 40px; width: 185px; height: 275px;" onclick="checkWashStand()">
+        <span class="hotspot-label">洗面台と鏡を調べる</span>
+      </div>
+      <div class="hotspot" style="left: 455px; top: 30px; width: 210px; height: 285px;" onclick="checkWashingMachine()">
+        <span class="hotspot-label">洗濯機と洗剤ラックを調べる</span>
+      </div>
+      <div class="hotspot" style="right: 10px; top: 30px; width: 80px; height: 300px;" onclick="goFloor(5)">
+        <span class="hotspot-label">右のお風呂場へ ▶</span>
+      </div>
+    </div>
+
+    <div id="scene-bath" class="scene">
+      <div class="hotspot" style="left: 20px; bottom: 15px; width: 365px; height: 165px;" onclick="checkBathTub()">
+        <span class="hotspot-label">バスタブを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 405px; top: 75px; width: 185px; height: 215px;" onclick="checkBathShelf()">
+        <span class="hotspot-label">鏡とシャンプー棚を調べる</span>
+      </div>
+      <div class="hotspot" style="right: 85px; top: 105px; width: 95px; height: 135px;" onclick="checkBathTowel()">
+        <span class="hotspot-label">タオル掛けを調べる</span>
+      </div>
+    </div>
+
+    <div id="scene-2f-hallway" class="scene">
+      <div class="hotspot" style="left: 235px; top: 115px; width: 45px; height: 165px;" onclick="goFloor(21)">
+        <span class="hotspot-label">◀ 左の扉：寝室へ</span>
+      </div>
+      <div class="hotspot" style="left: 295px; top: 95px; width: 190px; height: 175px;" onclick="goFloor(22)">
+        <span class="hotspot-label">正面：ベランダへ出る</span>
+      </div>
+      <div class="hotspot" style="right: 150px; top: 45px; width: 80px; height: 300px;" onclick="goFloor(23)">
+        <span class="hotspot-label">右の扉：個室へ ▶</span>
+      </div>
+    </div>
+
+    <div id="scene-2f-bedroom" class="scene">
+      <div class="hotspot" style="left: 25px; bottom: 25px; width: 120px; height: 195px;" onclick="checkBedPlant()">
+        <span class="hotspot-label">観葉植物を調べる</span>
+      </div>
+      <div id="bed-cushion-obstacle" class="hotspot" style="left: 215px; bottom: 55px; width: 325px; height: 125px;" onclick="checkBed()">
+        <span class="hotspot-label">🛋️ ベッドのクッションをどかす</span>
+      </div>
+      <div id="dropped-basement-key" class="hidden-item-drop" style="left: 310px; bottom: 95px;" onclick="pickBasementKey()">
+        🔑 地下室のカギを拾う
+      </div>
+      <div class="hotspot" style="left: 485px; top: 205px; width: 75px; height: 45px;" onclick="checkSideTable()">
+        <span class="hotspot-label">サイドテーブルの本を調べる</span>
+      </div>
+      <div class="hotspot" style="right: 35px; top: 65px; width: 155px; height: 245px;" onclick="checkBedCloset()">
+        <span class="hotspot-label">壁面クローゼットを調べる</span>
+      </div>
+    </div>
+
+    <div id="scene-2f-veranda" class="scene">
+      <div class="hotspot" style="left: 165px; top: 45px; width: 480px; height: 145px;" onclick="checkVerandaView()">
+        <span class="hotspot-label">手すりの先の街並みを見る</span>
+      </div>
+
+      <div id="veranda-screw-box" class="hotspot" style="left: 245px; top: 185px; width: 185px; height: 75px;" onclick="checkVerandaPots()">
+        <span class="hotspot-label" id="veranda-box-status">🪛 ネジ止めされた収納木箱を調べる</span>
+      </div>
+      <div class="hotspot" style="right: 95px; bottom: 35px; width: 245px; height: 175px;" onclick="checkVerandaChair()">
+        <span class="hotspot-label">折りたたみチェアとマットを調べる</span>
+      </div>
+    </div>
+
+    <div id="scene-2f-private" class="scene">
+      <div class="hotspot" style="left: 160px; top: 85px; width: 245px; height: 245px;" onclick="checkPrivateDesk()">
+        <span class="hotspot-label">白いデスクと棚を調べる</span>
+      </div>
+      <div class="hotspot" style="left: 420px; top: 95px; width: 165px; height: 220px;" onclick="checkPrivateChair()">
+        <span class="hotspot-label">丸い鏡とチェアを調べる</span>
+      </div>
+      <div class="hotspot" style="right: 15px; top: 35px; width: 155px; height: 140px;" onclick="checkBookshelf()">
+        <span class="hotspot-label">白い本棚の本を調べる</span>
+      </div>
+      <div id="private-closet-hotspot" class="hotspot" style="right: 15px; top: 180px; width: 155px; height: 65px;" onclick="checkCloset()">
+        <span class="hotspot-label" id="closet-status">🔐 白い収納ボックス（カードキーが必要）</span>
+      </div>
+    </div>
+
+    <div id="scene-b1" class="scene">
+      <div class="hotspot" style="left: 15px; top: 75px; width: 195px; height: 255px;" onclick="checkB1ArtAndPlants()">
+        <span class="hotspot-label">壁の絵画と観葉植物を調べる</span>
+      </div>
+      <div class="hotspot" style="left: 265px; top: 95px; width: 55px; height: 175px;" onclick="checkB1Clock()">
+        <span class="hotspot-label">壁掛け時計とストーブを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 325px; top: 115px; width: 145px; height: 120px;" onclick="checkB1WorkDesk()">
+        <span class="hotspot-label">作業デスクとミシンを調べる</span>
+      </div>
+      <div class="hotspot" style="left: 335px; bottom: 35px; width: 135px; height: 105px;" onclick="checkB1CenterTable()">
+        <span class="hotspot-label">小さなテーブルと椅子を調べる</span>
+      </div>
+
+      <div id="b1-box-obstacle" class="hotspot" style="left: 475px; top: 90px; width: 185px; height: 215px;" onclick="checkB1Shelf()">
+        <span class="hotspot-label">📦 収納棚の段ボール箱をどかす</span>
+      </div>
+      <div id="dropped-screwdriver" class="hidden-item-drop" style="left: 505px; top: 180px;" onclick="pickScrewdriver()">
+        🪛 マイナスドライバーを拾う
+      </div>
+      <div class="hotspot" style="right: 10px; top: 45px; width: 105px; height: 285px;" onclick="goFloor(31)">
+        <span class="hotspot-label">▲ 階段を上って1階へ戻る</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="message-box">
+    木の温もりがある玄関だ。左側にはトイレ、奥の引き戸はリビングとキッチンにつながっている。右の玄関ドアの4桁ロックを解除して脱出しよう！
+  </div>
+
+  <div id="inventory-area">
+    <strong>持ち物（クリックで選択）：</strong>
+    <div id="item-list" style="display:flex; gap:8px; flex-wrap:wrap;">なし</div>
+  </div>
+</div>
+
+<div id="item-modal" onclick="closeItemModal()">
+  <div class="modal-box" style="width: 340px;" onclick="event.stopPropagation()">
+    <h3 id="item-modal-title" style="margin-top:0; color:#2f3542;">アイテム入手！</h3>
+    <img id="item-modal-img" class="item-preview-img" src="" alt="入手アイテム" onerror="this.style.display='none'">
+    <p id="item-modal-desc" style="font-size:13px; line-height:1.5; margin-bottom:16px;"></p>
+    <button type="button" class="nav-btn" style="background:#1e90ff; border:none; padding:8px 20px;" onclick="closeItemModal()">閉じる</button>
+  </div>
+</div>
+
+<div id="keypad-modal">
+  <div class="modal-box">
+    <h3 style="margin-top:0;">1F 玄関スマートロック（4桁）</h3>
+    <div id="pin-display" class="pin-display">----</div>
+    <div class="num-grid">
+      <button type="button" onclick="pressKey('1')">1</button>
+      <button type="button" onclick="pressKey('2')">2</button>
+      <button type="button" onclick="pressKey('3')">3</button>
+      <button type="button" onclick="pressKey('4')">4</button>
+      <button type="button" onclick="pressKey('5')">5</button>
+      <button type="button" onclick="pressKey('6')">6</button>
+      <button type="button" onclick="pressKey('7')">7</button>
+      <button type="button" onclick="pressKey('8')">8</button>
+      <button type="button" onclick="pressKey('9')">9</button>
+      <button type="button" onclick="clearPin()" style="background:#ff7675; color:#fff;">C</button>
+      <button type="button" onclick="pressKey('0')">0</button>
+      <button type="button" onclick="closeKeypad()" style="background:#a4b0be; color:#fff;">戻る</button>
+    </div>
+  </div>
+</div>
+
+<div id="clear-screen">
+  <div class="modal-box" style="width: 360px;">
+    <h2 style="color:#2ed573; margin-top:0;">🎉 脱出成功！</h2>
+    <p>4桁のスマートロックが解除され、玄関の扉が開いた！<br>見事モダンハウスから脱出しました！</p>
+    <button type="button" class="nav-btn" style="background:#1e90ff; border:none; padding:10px 20px; font-size:15px;" onclick="location.reload()">もう一度遊ぶ</button>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
